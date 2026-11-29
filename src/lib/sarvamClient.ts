@@ -1,5 +1,6 @@
 import { supabaseUrl, supabaseAnonKey } from './supabaseClient';
 import type { SarvamStatus } from './sarvamConfig';
+import { sampleReply } from './sampleReplies';
 
 export type VoiceEngine = 'sarvam' | 'browser' | 'none';
 
@@ -56,14 +57,25 @@ export async function askSarvam(
   farmContext: string,
   signal?: AbortSignal
 ): Promise<string> {
-  const data = await callSarvam(
-    'chat',
-    { messages: [...history, { role: 'user', content: question }], language, farmContext },
-    signal
-  );
-  const reply = data.reply;
-  if (typeof reply !== 'string' || !reply.trim()) throw new Error('AI gave an empty reply');
-  return reply.trim();
+  try {
+    const data = await callSarvam(
+      'chat',
+      { messages: [...history, { role: 'user', content: question }], language, farmContext },
+      signal
+    );
+    const reply = data.reply;
+    if (typeof reply !== 'string' || !reply.trim()) throw new Error('AI gave an empty reply');
+    return reply.trim();
+  } catch (e) {
+    // Sarvam not configured (503) or unreachable - fall back to built-in
+    // guidance instead of failing the conversation. The honest "Browser"
+    // badge in the UI already shows the degraded mode.
+    const msg = e instanceof Error ? e.message : '';
+    if (msg.includes('not configured') || msg.includes('Failed to fetch') || msg.includes('503')) {
+      return sampleReply(question, language);
+    }
+    throw e;
+  }
 }
 
 export async function sarvamTTS(text: string, language: string, signal?: AbortSignal): Promise<string> {
