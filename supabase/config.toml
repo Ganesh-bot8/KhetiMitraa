@@ -1,0 +1,4 @@
+# Supabase project configuration
+
+[functions.sarvam-chat]
+verify_jwt = false

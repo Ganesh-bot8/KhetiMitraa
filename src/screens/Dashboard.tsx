@@ -146,6 +146,16 @@ export default function Dashboard() {
           </div>
         </div>
       </main>
+
+      {/* floating voice button - always one tap from the mic */}
+      <button
+        onClick={() => navigate('assistant')}
+        aria-label={t.common.talkToMitra}
+        className="fixed bottom-6 right-5 z-30 w-16 h-16 rounded-full bg-forest-800 text-white shadow-soft flex items-center justify-center hover:bg-forest-700 active:scale-95 transition"
+      >
+        <Mic className="w-8 h-8" />
+        <span className="absolute inset-0 rounded-full bg-forest-800 animate-ping opacity-20" />
+      </button>
     </div>
   );
 }

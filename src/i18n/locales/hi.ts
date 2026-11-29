@@ -70,6 +70,14 @@ export const zh: TranslationDict = {
     notSupported: 'इस ब्राउज़र में आवाज़ उपलब्ध नहीं है। कृपया नीचे अपना सवाल लिखें।',
     youSaid: 'आपने पूछा',
     khetiMitraReplied: 'KhetiMitra ने जवाब दिया',
+    thinking: 'सोच रहा हूँ...',
+    speaking: 'बोल रहा हूँ...',
+    stop: 'रोकें',
+    repeat: 'दोहराएं',
+    tryAgain: 'फिर कोशिश करें',
+    useText: 'लिखकर पूछें',
+    textPlaceholder: 'अपना सवाल लिखें...',
+    voiceError: 'आवाज़ में दिक्कत। कृपया सवाल लिखें।',
     tryAsking: 'ऐसे पूछें',
     suggestions: [
       'मुझे फसल में पानी कब देना चाहिए?',
@@ -190,6 +198,7 @@ export const zh: TranslationDict = {
     savedToast: 'सेव हो गया!',
   },
   common: {
+    talkToMitra: 'KhetiMitra से बात करें',
     back: 'वापस',
     min: 'मिनट',
     days: 'दिन',

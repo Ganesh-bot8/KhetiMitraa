@@ -58,6 +58,14 @@ export interface TranslationDict {
     notSupported: string;
     youSaid: string;
     khetiMitraReplied: string;
+    thinking: string;
+    speaking: string;
+    stop: string;
+    repeat: string;
+    tryAgain: string;
+    useText: string;
+    textPlaceholder: string;
+    voiceError: string;
     tryAsking: string;
     suggestions: string[];
   };
@@ -149,6 +157,7 @@ export interface TranslationDict {
     savedToast: string;
   };
   common: {
+    talkToMitra: string;
     back: string;
     min: string;
     days: string;

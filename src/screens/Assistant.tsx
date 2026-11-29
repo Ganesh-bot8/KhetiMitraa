@@ -1,122 +1,128 @@
-import { useRef, useState } from 'react';
-import { Mic, Send, RotateCcw, MessageCircle } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Mic,
+  Square,
+  Send,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+  AlertTriangle,
+  Keyboard,
+  Sparkles,
+} from 'lucide-react';
 import { useApp } from '../AppContext';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useVoice } from '../lib/useVoice';
+import type { ChatTurn } from '../lib/sarvamClient';
 
-interface Msg {
-  role: 'user' | 'bot';
-  text: string;
-}
+const LANG_BCP47 = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN' } as const;
 
-// Sample replies so the experience works without a live AI connection.
-function sampleAnswer(q: string, lang: string): string {
-  const key = q.toLowerCase();
-  const replies =
-    lang === 'te'
-      ? {
-          water: 'పంటకు ఉదయం లేదా సాయంత్రం నీరు పెట్టండి. మట్టిలో 5 సెం.మీ లోతులో తేమ ఉంటే నీరు పెట్టవద్దు.',
-          fertilizer: 'వరికి స్థానిక పరీక్ష ఆధారంగా యూరియాను 2-3 విడతలుగా వేయండి. పొలం తడిగా ఉండాలి.',
-          pest: 'పత్తిలో పురుగుల కోసం మొదట వేప నూనె చల్లండి (లీటరుకు 5 మి.లీ). సాయంత్రం పిచికారీ చేయండి.',
-          price: 'ఈరోజు టమాటా ధర మదనపల్లె మార్కెట్‌లో బస్తాకు ₹2,450. వివరాలకు మార్కెట్ ధరల పేజీ చూడండి.',
-          default: 'మీ ప్రశ్న నాకు అర్థమైంది. సోదాహరణ సమాధానం: మీ పంట ఆరోగ్యాన్ని పరిశీలించడానికి AI పంట డాక్టర్ ఉపయోగించండి.',
-        }
-      : lang === 'hi'
-        ? {
-            water: 'फसल को सुबह या शाम को पानी दें। अगर 5 सेमी गहराई में मिट्टी नम है तो पानी न दें।',
-            fertilizer: 'धान में यूरिया को 2-3 बार में बांटकर डालें। खेत में नमी होना ज़रूरी है।',
-            pest: 'कपास में कीटों के लिए पहले नीम तेल (प्रति लीटर 5 मिली) छिड़कें। शाम को स्प्रे करें।',
-            price: 'आज टमाटर का भाव मदनपल्ले मंडी में ₹2,450 प्रति क्विंटल है। विवरण के लिए मंडी भाव पेज देखें।',
-            default: 'मैं आपका सवाल समझ गया। यह नमूना जवाब है - फसल की जांच के लिए AI फसल डॉक्टर इस्तेमाल करें।',
-          }
-        : {
-            water: 'Water early morning or evening. If the soil is moist 5 cm deep, skip watering today.',
-            fertilizer: 'For paddy, apply urea in 2-3 split doses based on soil test. Keep the field moist.',
-            pest: 'For cotton pests, start with neem oil spray (5 ml per litre). Spray in the evening.',
-            price: 'Today tomato price at Madanapalle market is ₹2,450 per quintal. See the Mandi Prices page.',
-            default:
-              'I understood your question. This is a sample reply - use the AI Crop Doctor to check plant health.',
-          };
-  if (/water|నీరు|पानी/.test(key)) return replies.water;
-  if (/fertil|உர|खाद|ఎరువు|यूरिया|urea/.test(key)) return replies.fertilizer;
-  if (/pest|कीट|పురుగు|తెగులు/.test(key)) return replies.pest;
-  if (/price|भाव|ధర|mandi|मंडी|మార్కెట్/.test(key)) return replies.price;
-  return replies.default;
+interface Msg extends ChatTurn {
+  id: number;
 }
 
 export default function Assistant() {
-  const { t, lang } = useApp();
-  const [listening, setListening] = useState(false);
+  const { t, lang, profile } = useApp();
+  const a = t.assistant;
+
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
-  const [useTyping, setUseTyping] = useState(false);
+  const [showTextInput, setShowTextInput] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const historyRef = useRef<ChatTurn[]>([]);
+  const idRef = useRef(1);
 
-  const voiceSupported =
-    typeof window !== 'undefined' &&
-    ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+  const farmContext = useMemo(() => {
+    if (!profile) return 'unknown';
+    return [
+      `Name: ${profile.name}`,
+      `Village: ${profile.village}, ${profile.state}`,
+      `Land: ${profile.landSize || '?'} acres`,
+      `Soil: ${profile.soilType}`,
+      `Water: ${profile.waterAvailability}`,
+      `Crops: ${profile.crops.length ? profile.crops.join(', ') : 'not set'}`,
+    ].join(' | ');
+  }, [profile]);
 
-  const ask = (text: string) => {
-    if (!text.trim()) return;
-    setMessages((m) => [...m, { role: 'user', text }]);
-    setUseTyping(true);
-    setInput('');
-    setTimeout(() => {
-      setMessages((m) => [...m, { role: 'bot', text: sampleAnswer(text, lang) }]);
-      setUseTyping(false);
-      setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
-    }, 900);
+  const pushMsg = (role: 'user' | 'assistant', text: string) => {
+    setMessages((m) => [...m, { id: idRef.current++, role, content: text }]);
+    setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 80);
   };
 
-  const toggleMic = () => {
-    if (!voiceSupported) return;
-    setListening((v) => !v);
-    if (!listening) {
-      // Demo: put a sample recognized phrase in after a moment
-      setTimeout(() => {
-        setListening(false);
-        setInput(t.assistant.suggestions[0]);
-      }, 2200);
-    }
+  const voice = useVoice({
+    lang: LANG_BCP47[lang],
+    farmContext,
+    historyRef,
+    onReply: (reply) => pushMsg('assistant', reply),
+    onRecognized: (text) => pushMsg('user', text),
+  });
+
+  const { state, errorMsg, interim, micSupported, sarvamAvailable } = voice;
+
+  // First-time greeting (spoken, profile-aware)
+  useEffect(() => {
+    if (!profile) return;
+    const name = profile.name.split(' ')[0];
+    const greeting =
+      lang === 'te'
+        ? `నమస్కారం ${name}! నేను మీ KhetiMitra. వ్యవసాయం గురించి ఏదైనా అడగండి.`
+        : lang === 'hi'
+          ? `नमस्ते ${name}! मैं आपका KhetiMitra हूँ। खेती के बारे में कुछ भी पूछिए।`
+          : `Hello ${name}! I am your KhetiMitra. Ask me anything about your farm.`;
+    setMessages([{ id: idRef.current++, role: 'assistant', content: greeting }]);
+    historyRef.current = [{ role: 'assistant', content: greeting }];
+    voice.speak(greeting);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const statusText =
+    state === 'listening'
+      ? a.listening
+      : state === 'processing'
+        ? t.assistant.thinking
+        : state === 'speaking'
+          ? t.assistant.speaking
+          : '';
+
+  const canRepeat = messages.length > 1;
+  const lastBot = [...messages].reverse().find((m) => m.role === 'assistant');
+
+  const submitInput = async () => {
+    if (!input.trim()) return;
+    pushMsg('user', input.trim());
+    setInput('');
+    await voice.send(input.trim());
   };
 
   return (
     <div className="min-h-screen bg-cream-50 flex flex-col">
-      <ScreenHeader title={t.assistant.title} subtitle={t.assistant.subtitle} />
+      <ScreenHeader title={a.title} subtitle={a.subtitle}>
+        <span
+          className={`flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full ${
+            sarvamAvailable === null
+              ? 'bg-white/10 text-forest-100'
+              : sarvamAvailable
+                ? 'bg-leaf-400 text-forest-900'
+                : 'bg-cream-400 text-forest-900'
+          }`}
+          title={
+            sarvamAvailable
+              ? 'Sarvam AI connected'
+              : 'Sarvam AI not configured - using browser voice'
+          }
+        >
+          {sarvamAvailable ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+          {sarvamAvailable ? 'Sarvam' : 'Browser'}
+        </span>
+      </ScreenHeader>
 
-      <main className="flex-1 px-5 py-5 max-w-lg mx-auto w-full pb-40">
-        {messages.length === 0 && !listening && (
-          <div className="text-center py-4 animate-fade-up">
-            <MessageCircle className="w-14 h-14 text-forest-300 mx-auto mb-4" strokeWidth={1.5} />
-            <p className="font-semibold text-forest-900 mb-4">{t.assistant.tryAsking}:</p>
-            <div className="flex flex-col gap-2">
-              {t.assistant.suggestions.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => ask(s)}
-                  className="bg-white border-2 border-forest-100 hover:border-forest-400 text-forest-900 text-sm font-semibold px-4 py-3 rounded-2xl text-left shadow-sm transition active:scale-[0.98]"
-                >
-                  "{s}"
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {listening && (
-          <div className="flex flex-col items-center py-8 animate-fade-up">
-            <div className="relative">
-              <span className="absolute inset-0 rounded-full bg-forest-800 animate-ping opacity-30" />
-              <div className="w-20 h-20 rounded-full bg-forest-800 flex items-center justify-center">
-                <Mic className="w-9 h-9 text-white" />
-              </div>
-            </div>
-            <p className="mt-6 font-semibold text-forest-900">{t.assistant.listening}</p>
-          </div>
-        )}
-
+      <main className="flex-1 px-5 py-5 max-w-lg mx-auto w-full pb-56">
+        {/* conversation */}
         <div className="space-y-3">
-          {messages.map((m, i) => (
-            <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+          {messages.map((m) => (
+            <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div
                 className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm ${
                   m.role === 'user'
@@ -125,13 +131,13 @@ export default function Assistant() {
                 }`}
               >
                 <p className="text-[11px] font-bold opacity-60 mb-1">
-                  {m.role === 'user' ? t.assistant.youSaid : t.assistant.khetiMitraReplied}
+                  {m.role === 'user' ? a.youSaid : a.khetiMitraReplied}
                 </p>
-                {m.text}
+                {m.content}
               </div>
             </div>
           ))}
-          {useTyping && (
+          {state === 'processing' && (
             <div className="flex justify-start">
               <div className="bg-white border border-forest-100 rounded-2xl rounded-bl-md px-4 py-3 flex gap-1.5">
                 {[0, 1, 2].map((i) => (
@@ -144,50 +150,190 @@ export default function Assistant() {
               </div>
             </div>
           )}
+          {interim && (
+            <div className="flex justify-end">
+              <div className="max-w-[85%] px-4 py-3 rounded-2xl text-sm bg-forest-100 text-forest-800 italic rounded-br-md border border-forest-200">
+                {interim}...
+              </div>
+            </div>
+          )}
           <div ref={endRef} />
         </div>
+
+        {/* suggestions only before first real question */}
+        {messages.length <= 1 && state === 'idle' && (
+          <div className="mt-6 animate-fade-up">
+            <p className="font-semibold text-forest-900 mb-3 text-sm flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-leaf-600" /> {a.tryAsking}:
+            </p>
+            <div className="flex flex-col gap-2">
+              {a.suggestions.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => {
+                    pushMsg('user', s);
+                    voice.send(s);
+                  }}
+                  className="bg-white border-2 border-forest-100 hover:border-forest-400 text-forest-900 text-sm font-semibold px-4 py-3 rounded-2xl text-left shadow-sm transition active:scale-[0.98]"
+                >
+                  "{s}"
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* error banner with honest messaging + text fallback */}
+        {errorMsg && (
+          <div className="mt-4 bg-red-50 border-2 border-red-200 rounded-2xl p-4 flex gap-3 animate-fade-up">
+            <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-red-800">{errorMsg}</p>
+              <div className="flex gap-3 mt-2">
+                <button
+                  onClick={() => { voice.clearError(); voice.startListening(); }}
+                  className="text-xs font-bold text-red-700 underline"
+                >
+                  {t.assistant.tryAgain}
+                </button>
+                <button
+                  onClick={() => { voice.clearError(); setShowTextInput(true); }}
+                  className="text-xs font-bold text-red-700 underline flex items-center gap-1"
+                >
+                  <Keyboard className="w-3.5 h-3.5" /> {t.assistant.useText}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {voice.state === 'error' && !errorMsg && (
+          <p className="mt-3 text-xs text-red-700 text-center">{t.assistant.voiceError}</p>
+        )}
       </main>
 
+      {/* bottom control dock */}
       <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-forest-100 px-4 pt-4 pb-6">
         <div className="max-w-lg mx-auto space-y-3">
-          {messages.length > 0 && (
-            <button
-              onClick={() => setMessages([])}
-              className="flex items-center gap-1.5 text-xs font-semibold text-forest-600 hover:text-forest-800"
+          {/* status line */}
+          {statusText && (
+            <p
+              className={`text-center text-sm font-bold ${
+                state === 'listening'
+                  ? 'text-forest-800'
+                  : state === 'speaking'
+                    ? 'text-leaf-700'
+                    : 'text-cream-700'
+              }`}
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Clear chat
-            </button>
+              {statusText}
+            </p>
           )}
-          <div className="flex items-center gap-2">
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && ask(input)}
-              placeholder={voiceSupported ? t.assistant.tapToSpeak : t.assistant.notSupported}
-              className="flex-1 text-base px-4 py-3 rounded-full border-2 border-forest-200 focus:border-forest-600 focus:outline-none text-forest-950 placeholder:text-forest-400"
-            />
+
+          {/* speaking controls */}
+          {state === 'speaking' && (
+            <div className="flex gap-2">
+              <button
+                onClick={voice.stopSpeaking}
+                className="flex-1 flex items-center justify-center gap-2 bg-cream-100 border-2 border-cream-300 text-cream-800 font-bold py-3 rounded-2xl active:scale-[0.98] transition"
+              >
+                <VolumeX className="w-5 h-5" /> {t.assistant.stop}
+              </button>
+              {lastBot && (
+                <button
+                  onClick={() => voice.speak(lastBot.content)}
+                  className="flex-1 flex items-center justify-center gap-2 bg-forest-100 border-2 border-forest-300 text-forest-800 font-bold py-3 rounded-2xl active:scale-[0.98] transition"
+                >
+                  <RotateCcw className="w-5 h-5" /> {t.assistant.repeat}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* text input fallback */}
+          {(showTextInput || !micSupported) && (
+            <div className="flex items-center gap-2">
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && void submitInput()}
+                placeholder={a.textPlaceholder}
+                className="flex-1 text-base px-4 py-3 rounded-full border-2 border-forest-200 focus:border-forest-600 focus:outline-none text-forest-950 placeholder:text-forest-400"
+              />
+              <button
+                onClick={() => void submitInput()}
+                disabled={!input.trim()}
+                aria-label="Send"
+                className="w-12 h-12 rounded-full bg-forest-800 text-white flex items-center justify-center disabled:opacity-40 hover:bg-forest-700 transition active:scale-95"
+              >
+                <Send className="w-5 h-5" />
+              </button>
+            </div>
+          )}
+
+          {/* main mic button */}
+          <div className="flex items-center gap-3">
+            {state === 'idle' && micSupported && !showTextInput && (
+              <button
+                onClick={() => setShowTextInput(true)}
+                aria-label={t.assistant.useText}
+                className="w-14 h-14 rounded-full bg-forest-100 text-forest-800 flex items-center justify-center hover:bg-forest-200 transition active:scale-95 shrink-0"
+              >
+                <Keyboard className="w-6 h-6" />
+              </button>
+            )}
+            {state === 'idle' && micSupported && showTextInput && (
+              <button
+                onClick={() => { setShowTextInput(false); voice.startListening(); }}
+                aria-label={a.tapToSpeak}
+                className="w-14 h-14 rounded-full bg-forest-100 text-forest-800 flex items-center justify-center hover:bg-forest-200 transition active:scale-95 shrink-0"
+              >
+                <Mic className="w-6 h-6" />
+              </button>
+            )}
             <button
-              onClick={() => ask(input)}
-              disabled={!input.trim()}
-              aria-label="Send"
-              className="w-12 h-12 rounded-full bg-forest-800 text-white flex items-center justify-center disabled:opacity-40 hover:bg-forest-700 transition active:scale-95"
+              onClick={() =>
+                state === 'listening' ? voice.stopListening() : voice.startListening()
+              }
+              disabled={state === 'processing' || (!micSupported && !showTextInput && state === 'idle')}
+              className={`flex-1 flex flex-col items-center justify-center gap-1 py-4 rounded-2xl font-bold shadow-soft transition active:scale-[0.98] disabled:opacity-50 ${
+                state === 'listening'
+                  ? 'bg-red-500 text-white'
+                  : state === 'processing'
+                    ? 'bg-cream-300 text-forest-900'
+                    : state === 'speaking'
+                      ? 'bg-leaf-400 text-forest-900'
+                      : 'bg-leaf-400 hover:bg-leaf-300 text-forest-900'
+              }`}
             >
-              <Send className="w-5 h-5" />
+              {state === 'listening' ? (
+                <Square className="w-8 h-8" />
+              ) : state === 'processing' ? (
+                <span className="w-8 h-8 rounded-full border-4 border-forest-700 border-t-transparent animate-spin" />
+              ) : state === 'speaking' ? (
+                <Volume2 className="w-8 h-8" />
+              ) : (
+                <Mic className="w-8 h-8" />
+              )}
+              <span className="text-sm">
+                {state === 'listening'
+                  ? a.tapAgainToStop
+                  : state === 'processing'
+                    ? t.assistant.thinking
+                    : state === 'speaking'
+                      ? a.tapAgainToStop
+                      : a.tapToSpeak}
+              </span>
             </button>
           </div>
-          <button
-            onClick={toggleMic}
-            className={`w-full flex flex-col items-center justify-center gap-1 py-4 rounded-2xl font-bold text-lg shadow-soft active:scale-[0.98] transition ${
-              listening
-                ? 'bg-red-100 text-red-700 border-2 border-red-300'
-                : 'bg-leaf-400 hover:bg-leaf-300 text-forest-900'
-            }`}
-          >
-            <Mic className="w-8 h-8" />
-            <span className="text-sm">{listening ? t.assistant.tapAgainToStop : t.assistant.tapToSpeak}</span>
-          </button>
-          {!voiceSupported && (
-            <p className="text-[11px] text-forest-600 text-center">{t.assistant.notSupported}</p>
+
+          {canRepeat && state !== 'speaking' && lastBot && (
+            <button
+              onClick={() => voice.speak(lastBot.content)}
+              className="w-full flex items-center justify-center gap-1.5 text-xs font-bold text-forest-700 hover:text-forest-900 py-1"
+            >
+              <Volume2 className="w-4 h-4" /> {t.assistant.repeat}
+            </button>
           )}
         </div>
       </div>

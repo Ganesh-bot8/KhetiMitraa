@@ -70,6 +70,14 @@ export const zh: TranslationDict = {
     notSupported: 'ఈ బ్రౌజర్‌లో వాయిస్ ఇన్‌పుట్ లేదు. దయచేసి క్రింద మీ ప్రశ్న టైప్ చేయండి.',
     youSaid: 'మీరు అడిగింది',
     khetiMitraReplied: 'KhetiMitra సమాధానం',
+    thinking: 'ఆలోచిస్తున్నాను...',
+    speaking: 'చెబుతున్నాను...',
+    stop: 'ఆపు',
+    repeat: 'మళ్లీ చెప్పు',
+    tryAgain: 'మళ్లీ ప్రయత్నించండి',
+    useText: 'టైప్ చేయండి',
+    textPlaceholder: 'మీ ప్రశ్న టైప్ చేయండి...',
+    voiceError: 'వాయిస్ సమస్య. దయచేసి ప్రశ్న టైప్ చేయండి.',
     tryAsking: 'ఇలా అడగండి',
     suggestions: [
       'పంటకు ఎప్పుడు నీరు పెట్టాలి?',
@@ -190,6 +198,7 @@ export const zh: TranslationDict = {
     savedToast: 'సేవ్ అయింది!',
   },
   common: {
+    talkToMitra: 'KhetiMitraతో మాట్లాడండి',
     back: 'వెనుకకు',
     min: 'నిమి',
     days: 'రోజులు',

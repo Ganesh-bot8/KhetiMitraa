@@ -72,6 +72,14 @@ export const zh: TranslationDict = {
       'Voice input is not supported on this browser. Please type your question below.',
     youSaid: 'You asked',
     khetiMitraReplied: 'KhetiMitra replied',
+    thinking: 'Thinking...',
+    speaking: 'Speaking...',
+    stop: 'Stop',
+    repeat: 'Repeat',
+    tryAgain: 'Try again',
+    useText: 'Type instead',
+    textPlaceholder: 'Type your question...',
+    voiceError: 'Voice problem. Please type your question.',
     tryAsking: 'Try asking',
     suggestions: [
       'When should I water my crop?',
@@ -192,6 +200,7 @@ export const zh: TranslationDict = {
     savedToast: 'Saved successfully!',
   },
   common: {
+    talkToMitra: 'Talk to KhetiMitra',
     back: 'Back',
     min: 'min',
     days: 'days',
