@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sarvamSTT, sarvamTTS, askSarvam, sarvamStatus } from './sarvamClient';
 import type { ChatTurn } from './sarvamClient';
-import type { SarvamStatus } from './sarvamConfig';
 
 export type VoiceState = 'idle' | 'listening' | 'processing' | 'speaking' | 'error';
 
