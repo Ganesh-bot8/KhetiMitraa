@@ -1,0 +1,31 @@
+# KhetiMitra
+
+Your Personal AI Farming Companion – From Seed to Sale.
+
+## Technology
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- Supabase
+
+## Run locally
+
+npm install
+npm run dev
+
+## Build
+
+npm run build
+
+## Run using Docker
+
+docker compose up --build
+
+Open http://localhost:3000
+
+## Environment variables
+
+See .env.example for the required configuration placeholders.
+
+The application should start without optional external API keys.
