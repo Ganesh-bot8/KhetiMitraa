@@ -1,16 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-if (!url || !anonKey) {
-  throw new Error(
-    'Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in environment. ' +
-      'These are pre-configured in this environment; check .env.'
-  );
-}
+export const supabaseUrl = url ?? '';
+export const supabaseAnonKey = anonKey ?? '';
 
-export const supabaseUrl = url as string;
-export const supabaseAnonKey = anonKey as string;
+export const supabase =
+  url && anonKey ? createClient(url, anonKey) : null;
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const isSupabaseConfigured = Boolean(url && anonKey);
